@@ -1,0 +1,240 @@
+========================================================================
+CATATAN PENERAPAN NILAI-NILAI HCI PADA APLIKASI PINJAMPEER
+========================================================================
+
+Dokumen ini merangkum penerapan prinsip Human-Computer Interaction (HCI)
+di aplikasi web mobile-first PinjamPeer (folder: app/), beserta lokasi
+persis fitur, halaman, dan komponen yang mengimplementasikannya.
+
+Link Aplikasi Live (Sudah Deploy di Vercel):
+  https://pinjempeer.vercel.app/
+  (Bisa langsung dibuka lewat browser HP atau laptop; di desktop tampilan
+  otomatis dibingkai mobile max-width 430px menyerupai layar smartphone
+  5.5"-6.7".)
+
+Opsi menjalankan secara lokal (untuk pengembangan):
+  cd app
+  pnpm install
+  pnpm dev -> buka http://localhost:3000
+
+------------------------------------------------------------------------
+1. NIELSEN'S 10 USABILITY HEURISTICS
+------------------------------------------------------------------------
+
+[1] Visibility of System Status
+    - Badge status transaksi berwarna kontras di StatusBadge.tsx:
+      "Menunggu Konfirmasi" (amber), "Disetujui - Siap Ambil" (biru),
+      "Sedang Dipinjam" (teal), "Kembalikan besok!" (merah),
+      "Menunggu Konfirmasi Pemilik" (indigo), dan "Selesai" (hijau).
+      Dipakai di halaman Peminjaman Saya (/loans) dan Barangku (/my-items).
+    - Badge notifikasi angka berwarna merah di navigasi bawah
+      (BottomNav.tsx) pada tab "Pinjaman" (jika ada barang jatuh tempo
+      H-1) dan tab "Barangku" (jika ada request masuk/konfirmasi kembali).
+    - Banner pengingat merah di bagian atas Beranda (/) saat ada barang
+      yang harus dikembalikan besok.
+    - Halaman sukses (/requests/[id]/success) dengan ikon centang hijau
+      dan status "Menunggu Konfirmasi Pemilik" setelah request dikirim.
+    - Banner status (aria-live="polite") di /loans setelah peminjam
+      menandai pengembalian atau mengirim laporan kendala.
+
+[2] Match Between System and Real World
+    - Seluruh salinan antarmuka memakai bahasa sehari-hari mahasiswa
+      Indonesia (contoh: "Ajukan Pinjam", "Kembalikan besok!",
+      "Titik temu", "Barangku"), bukan istilah teknis database/kode.
+    - Kategori barang disesuaikan dengan kebutuhan kampus:
+      Buku & Referensi, Alat Lab & Praktikum, Elektronik & Gadget,
+      Perlengkapan Kuliah, Lainnya.
+    - Pilihan titik serah terima menggunakan lokasi nyata di lingkungan
+      kampus (Lobi Perpustakaan Pusat, Kantin Pusat, Pelataran Gedung
+      Teknik, Asrama Mahasiswa, Gerbang Utama Kampus) di constants.ts.
+
+[3] User Control and Freedom
+    - Tombol kembali konsisten di MobileHeader.tsx pada halaman turunan.
+    - Peminjam dapat membatalkan permintaan berstatus "Menunggu
+      Konfirmasi" lewat tombol "Batalkan Request" di /loans.
+    - Pemilik barang bebas mengubah status ketersediaan barang
+      ("Tersedia" / "Nonaktif"), mengedit detail barang (/my-items/[id]/edit),
+      atau menghapus barang di /my-items.
+    - Semua modal dialog (ConfirmDialog, IssueReportDialog,
+      MeetupPickerDialog, OwnerReviewsDialog) menggunakan elemen native
+      <dialog> sehingga dapat ditutup kapan saja dengan tombol "Batal",
+      tombol tutup, atau tombol Esc / gesture back.
+
+[4] Consistency and Standards
+    - Navigasi bawah (BottomNav.tsx) konsisten 5 tab di seluruh halaman
+      utama: Beranda (/), Pinjaman (/loans), Barangku (/my-items),
+      Chat (/chat), dan Profil (/profile).
+    - Kartu barang (ItemCard.tsx) memakai pola e-commerce yang sudah
+      akrab bagi mahasiswa di halaman Beranda (/) dan Cari (/search).
+    - Seluruh halaman detail, form, dan dialog mengikuti pola header,
+      warna primer (teal), dan tombol konfirmasi yang seragam.
+
+[5] Error Prevention
+    - Validasi email wajib domain kampus (.ac.id) di /auth
+      (isValidCampusEmail di validation.ts).
+    - Form Ajukan Pinjam (/items/[id]/request) memblokir tanggal lampau
+      (min={todayIso} + validateBorrowDates) dan membatasi durasi lewat
+      dropdown sesuai batas maksimal pemilik (bukan free text).
+    - Dialog konfirmasi (ConfirmDialog.tsx) muncul sebelum aksi krusial:
+      kirim request pinjam, tandai pengembalian, batalkan request, dan
+      hapus barang.
+    - Proteksi hapus barang di localRepository.ts (deleteItem): barang
+      yang sedang dipinjam aktif / disetujui / menunggu konfirmasi kembali
+      tidak bisa dihapus dan memunculkan pesan pencegahan.
+
+[6] Recognition Rather Than Recall
+    - Kartu riwayat di /loans dan /my-items selalu menampilkan foto
+      barang, nama pemilik/peminjam, rentang tanggal, status, dan titik
+      temu secara langsung.
+    - Header ruang chat (/chat/[threadId]) menampilkan kartu ringkas
+      barang yang sedang dibahas beserta lokasi kampusnya.
+    - Form edit barang (/my-items/[id]/edit) mengisi otomatis seluruh
+      data sebelumnya melalui ItemForm.tsx.
+
+[7] Flexibility and Efficiency of Use
+    - Pengguna yang terburu-buru dapat langsung mengetik di sticky
+      search bar Beranda (/) atau memakai filter cepat di /search
+      (preset jarak < 500m, < 1km, < 3km, kategori, fakultas, dan
+      checkbox "Hanya tersedia sekarang").
+    - Pengguna yang santai dapat menjelajah lewat tab kategori horizontal
+      dan daftar "Terdekat dari kamu" di Beranda (/).
+    - Di ruang chat (/chat/[threadId]), tersedia panel kesepakatan
+      lokasi & jam pertemuan (saat status masih Menunggu Konfirmasi)
+      serta tombol quick-reply ("Ketemuan di Lobi Perpustakaan Pusat?",
+      "Ketemuan di Kantin Pusat?", "Apakah masih tersedia hari ini?") agar
+      koordinasi cukup 1 tap.
+
+[8] Aesthetic and Minimalist Design
+    - Kartu ItemCard.tsx di Beranda dan Pencarian hanya menampilkan
+      informasi esensial: foto barang, judul (maks 2 baris), jarak, dan
+      rating pemilik. Detail lengkap ditaruh di /items/[id].
+    - Menghindari over-badging (penumpukan pill): status verifikasi
+      .ac.id ditampilkan sebagai indikator inline tenang (TrustBadge.tsx)
+      tanpa border pill tebal, kategori di Detail Barang berupa teks
+      label tipis, dan di /profile maksimal 1 badge "Pencapaian" agar
+      tidak duplikat dengan status verifikasi kampus.
+    - Form tambah/edit barang (ItemForm.tsx) dipecah menjadi 2 langkah
+      ringkas (Langkah 1: Foto, Nama, Kategori -> Langkah 2: Kondisi,
+      Durasi, Lokasi, Deskripsi) agar tidak terasa panjang dan melelahkan.
+
+[9] Help Users Recognize, Diagnose, and Recover from Errors
+    - Pesan error ditulis spesifik dan memberi solusi, misalnya di /auth
+      ("Gunakan email kampus resmi berakhiran .ac.id"), di form request
+      ("Tanggal pinjam tidak boleh di masa lampau"), dan saat menghapus
+      barang yang masih dipinjam aktif.
+    - Di /search, jika filter menghasilkan 0 barang, muncul tombol
+      "Tampilkan Semua Barang" beserta daftar "Alternatif Tersedia di
+      Sekitar Kampus".
+    - Di /items/[id], jika barang berstatus "Sedang Dipinjam", halaman
+      otomatis menyarankan "Alternatif serupa yang tersedia" di bawahnya.
+
+[10] Help and Documentation
+     - Tersedia Onboarding 3 slide (/onboarding) yang menjelaskan konsep
+       berbagi kampus, pencarian berbasis jarak, dan verifikasi .ac.id.
+     - Form login (/auth) dan ajukan pinjam (/items/[id]/request)
+       dilengkapi helper text format dan estimasi tanggal pengembalian.
+     - Halaman Profil (/profile) menyediakan bagian "Panduan & Bantuan"
+       (accordion FAQ) serta tautan "Lihat Panduan Singkat Aplikasi" untuk
+       membuka ulang slide pengenalan (/onboarding).
+
+------------------------------------------------------------------------
+2. GESTALT PRINCIPLES & FITTS'S LAW
+------------------------------------------------------------------------
+
+- Proximity (Kedekatan):
+  Pada kartu pemilik di /items/[id] dan kartu peminjam di /my-items,
+  nama, jurusan/angkatan, fakultas, rating, dan tanda verifikasi .ac.id
+  dikelompokkan dalam satu region; jarak antara label dan input form
+  lebih rapat daripada jarak antar grup form.
+- Similarity (Keseragaman):
+  Seluruh ItemCard di Beranda dan Pencarian memiliki proporsi rasio foto
+  4:3, tipografi, dan tata letak jarak/rating yang seragam.
+- Closure & Common Region:
+  Setiap kartu barang, ringkasan transaksi, dan panel panduan dibatasi
+  rounded-2xl border sehingga terbaca sebagai satu unit informasi utuh.
+- Fitts's Law (Ukuran & Jangkauan Target Sentuh):
+  * Tombol CTA utama ("Ajukan Pinjam" di /items/[id], "Kirim Request
+    Pinjam" di /items/[id]/request, "Konfirmasi Pengembalian" hijau di
+    /loans, tombol submit form) dibuat lebar penuh dengan tinggi 48px
+    dan diletakkan di area bawah layar agar mudah dijangkau ibu jari.
+  * Setiap item di BottomNav.tsx memiliki tinggi minimal 56px, tombol
+    kembali di MobileHeader.tsx berukuran 48x48px, dan tombol aksi
+    sekunder (chip, quick-reply, Edit/Hapus) minimal 40-44px.
+
+------------------------------------------------------------------------
+3. TRUST & REPUTATION FRAMEWORK (P2P LENDING KAMPUS)
+------------------------------------------------------------------------
+
+Mengacu pada kerangka kepercayaan platform P2P (Hawlitschek et al.,
+Ert et al., Teubner et al.) yang disesuaikan untuk transaksi kampus
+bernilai rendah & berfrekuensi tinggi:
+
+- Trust terhadap Peer (Sesama Mahasiswa):
+  * Verifikasi proporsional cukup dengan email kampus (.ac.id) tanpa
+    membebani pengguna dengan unggah KTP/deposit berat (/auth &
+    TrustBadge.tsx).
+  * Kartu profil pemilik di /items/[id] menampilkan jurusan/angkatan,
+    skor rating, jumlah transaksi, dan dapat diklik untuk membuka modal
+    OwnerReviewsDialog.tsx berisi ulasan historis dari mahasiswa lain.
+  * Sistem rating & review dua arah multidimensi (/loans/[id]/review):
+    Pengalaman Keseluruhan, Kondisi Barang / Ketepatan Waktu, dan
+    Komunikasi, plus ulasan tertulis.
+
+- Trust terhadap Platform (PinjamPeer):
+  * Alur konfirmasi persetujuan berbasis kesepakatan jadwal & lokasi
+    di Chat (/chat/[threadId]) yang otomatis menyetujui peminjaman
+    setelah titik temu dan jam disepakati, serta konfirmasi pengembalian
+    dua pihak di /loans (status return_pending otomatis terkonfirmasi ke
+    completed agar peminjam langsung bisa memberi rating).
+  * Pemilihan titik temu aman dan jam serah terima di area kampus
+    (MeetupPickerDialog.tsx & peta skematik CampusMeetupMap.tsx) saat
+    pemilik menyetujui pinjaman di /my-items, disertai tombol "Chat
+    Peminjam" dan pesan konfirmasi otomatis ke chat.
+  * Fitur Lapor Kendala terstruktur (IssueReportDialog.tsx) untuk kasus
+    barang rusak, terlambat/belum kembali, atau kendala lainnya.
+
+- Trust terhadap Produk (Barang):
+  * Foto barang realistis (public/items/*.jpg) serta dukungan unggah
+    foto asli langsung dari galeri/kamera di ItemForm.tsx.
+  * Informasi eksplisit kondisi barang ("Sangat Baik", "Baik",
+    "Cukup Baik"), deskripsi, area kampus, dan durasi pinjam maksimal.
+
+------------------------------------------------------------------------
+4. AKSESIBILITAS & KEBUTUHAN NON-FUNGSIONAL
+------------------------------------------------------------------------
+
+- Efisiensi Alur Utama (<= 5 Tap dari Beranda):
+  1) Tap kartu barang di Beranda (/) -> masuk ke Detail (/items/[id])
+  2) Tap "Ajukan Pinjam" -> masuk ke Form (/items/[id]/request)
+  3) Pilih durasi/tanggal -> Tap "Kirim Request Pinjam"
+  4) Tap "Ya, Kirim Request" di dialog konfirmasi -> Selesai (/success)
+  Total cukup 4 tap dari Beranda.
+- Semantik & Aksesibilitas Web:
+  * Setiap halaman memiliki <h1> yang jelas, landmark <header>, <main>,
+    <nav>, dan <search>.
+  * Seluruh input, select, dan textarea terhubung ke <label> (atau
+    dibungkus label), memakai aria-invalid, aria-live untuk error/status,
+    serta ukuran font dasar body 14px (globals.css).
+  * Modal menggunakan native <dialog> dengan showModal() sehingga fokus
+    keyboard dan scroll background (overscroll-behavior: contain)
+    ditangani langsung oleh browser.
+
+------------------------------------------------------------------------
+5. DUKUNGAN ALUR PENUH UNTUK EVALUASI / KUISIONER HCI
+------------------------------------------------------------------------
+
+Untuk memudahkan kelompok saat membagikan link kuesioner kepada responden
+melalui https://pinjempeer.vercel.app/, setiap responden yang membuka
+tautan di browser/HP masing-masing otomatis mendapatkan sesi lokal
+mandiri (tersimpan di localStorage) dengan alur satu arah yang utuh:
+- Saat masuk, pengguna langsung terhubung sebagai akun kampus
+  terverifikasi (Andi Pratama) sehingga dapat langsung mencoba meminjam
+  barang, berkoordinasi di Chat hingga disetujui pemilik, mengonfirmasi
+  pengembalian & memberi rating, serta mengelola barang di Barangku
+  (termasuk menangani request masuk).
+- Ketika peminjam mengirim permintaan pinjam, sistem otomatis membuat
+  percakapan dengan template pesan sesuai barang dan balasan pemilik;
+  begitu lokasi & jam disepakati di chat, status langsung disetujui.
+- Saat peminjam menandai pengembalian di /loans, konfirmasi pemilik
+  diproses otomatis secara alami sehingga tombol rating langsung aktif.
+========================================================================

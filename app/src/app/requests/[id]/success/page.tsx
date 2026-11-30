@@ -61,6 +61,7 @@ function RequestSuccessInner() {
         </h1>
         <p className="mt-2 text-sm text-slate-600">
           Permintaanmu sudah diteruskan ke <strong>{owner.name}</strong>.
+          Sepakati lokasi &amp; jam pertemuan di chat agar langsung disetujui.
         </p>
 
         <div className="mt-5 inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3.5 py-1.5 text-xs font-bold text-amber-800 ring-1 ring-amber-200">
@@ -89,7 +90,7 @@ function RequestSuccessInner() {
           className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 text-sm font-bold text-white hover:bg-teal-800"
         >
           <MessageCircle className="h-4 w-4" aria-hidden="true" />
-          <span>Chat Pemilik untuk Koordinasi</span>
+          <span>Lanjut ke Chat untuk Atur Pertemuan</span>
         </button>
         <Link
           href="/loans"

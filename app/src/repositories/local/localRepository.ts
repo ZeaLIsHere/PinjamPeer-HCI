@@ -1,6 +1,9 @@
 import { createSeedSnapshot } from "@/data/seed";
+import { CAMPUS_MEETUP_POINTS } from "@/lib/constants";
 import {
   addDaysIsoDate,
+  filterItems,
+  formatShortIndoDate,
   getTodayIsoDate,
   isValidCampusEmail,
   validateBorrowDates,
@@ -81,7 +84,7 @@ export class LocalStorageRepository implements PinjamPeerRepository {
     return this.read();
   }
 
-  resetDemoData(): AppDataSnapshot {
+  resetLocalState(): AppDataSnapshot {
     const fresh = createSeedSnapshot();
     fresh.hasOnboarded = true;
     this.write(fresh);
@@ -192,11 +195,11 @@ export class LocalStorageRepository implements PinjamPeerRepository {
     return created;
   }
 
-  switchDemoUser(userId: string): UserProfile {
+  switchAccount(userId: string): UserProfile {
     const state = this.read();
     const user = state.users.find((u) => u.id === userId);
     if (!user) {
-      throw new Error("Pengguna demo tidak ditemukan.");
+      throw new Error("Akun mahasiswa tidak ditemukan.");
     }
     state.currentUserId = user.id;
     state.hasOnboarded = true;
@@ -215,33 +218,7 @@ export class LocalStorageRepository implements PinjamPeerRepository {
   }
 
   listItems(filter?: ItemFilter): ItemListing[] {
-    const items = this.read().items;
-    const query = filter?.query?.trim().toLowerCase() ?? "";
-
-    return items
-      .filter((item) => {
-        if (filter?.category && filter.category !== "all") {
-          if (item.category !== filter.category) return false;
-        }
-        if (
-          typeof filter?.maxDistanceMeters === "number" &&
-          item.distanceMeters > filter.maxDistanceMeters
-        ) {
-          return false;
-        }
-        if (filter?.faculty && filter.faculty !== "all") {
-          if (item.faculty !== filter.faculty) return false;
-        }
-        if (filter?.onlyAvailable && !item.isAvailable) {
-          return false;
-        }
-        if (query) {
-          const haystack = `${item.title} ${item.description} ${item.campusArea} ${item.faculty}`.toLowerCase();
-          if (!haystack.includes(query)) return false;
-        }
-        return true;
-      })
-      .sort((a, b) => a.distanceMeters - b.distanceMeters);
+    return filterItems(this.read().items, filter);
   }
 
   getItemById(itemId: string): ItemListing | undefined {
@@ -402,6 +379,53 @@ export class LocalStorageRepository implements PinjamPeerRepository {
     };
 
     state.loans.unshift(loan);
+
+    // Automatically open/update a chat thread with a contextual request template + owner prompt
+    const owner = state.users.find((u) => u.id === item.ownerId);
+    const ownerFirstName = owner ? owner.name.split(" ")[0] : "Kak";
+    const dateRangeText = `${formatShortIndoDate(loan.startDate)} – ${formatShortIndoDate(loan.dueDate)}`;
+    const noteSuffix = loan.note ? ` Catatan: "${loan.note}".` : "";
+
+    let thread = state.threads.find(
+      (t) =>
+        t.itemId === item.id &&
+        t.participantIds.includes(state.currentUserId!) &&
+        t.participantIds.includes(item.ownerId),
+    );
+    if (!thread) {
+      thread = {
+        id: makeId("thread"),
+        itemId: item.id,
+        loanId: loan.id,
+        participantIds: [state.currentUserId, item.ownerId],
+        lastMessageAt: now,
+        messages: [],
+      };
+      state.threads.unshift(thread);
+    } else {
+      thread.loanId = loan.id;
+      thread.lastMessageAt = now;
+    }
+
+    const replyTimestamp = new Date(Date.now() + 1000).toISOString();
+    thread.messages.push(
+      {
+        id: makeId("msg"),
+        threadId: thread.id,
+        senderId: state.currentUserId,
+        text: `Halo Kak ${ownerFirstName}, saya mengajukan pinjam ${item.title} untuk tanggal ${dateRangeText} (${loan.durationDays} hari).${noteSuffix} Kira-kira bisa ketemuan di mana dan jam berapa ya?`,
+        createdAt: now,
+      },
+      {
+        id: makeId("msg"),
+        threadId: thread.id,
+        senderId: item.ownerId,
+        text: `Halo! Permintaan pinjam ${item.title} sudah saya terima. Pilih titik temu kampus & jam pertemuan di bawah ini ya agar langsung saya setujui.`,
+        createdAt: replyTimestamp,
+      },
+    );
+    thread.lastMessageAt = replyTimestamp;
+
     this.write(state);
     return loan;
   }
@@ -527,6 +551,39 @@ export class LocalStorageRepository implements PinjamPeerRepository {
     return msg;
   }
 
+  agreeMeetupInChat(
+    threadId: string,
+    meetupPoint: string,
+    timeLabel: string,
+  ): BorrowLoan | null {
+    const state = this.read();
+    if (!state.currentUserId) return null;
+    const thread = state.threads.find((t) => t.id === threadId);
+    if (!thread) return null;
+
+    const combinedMeetup = `${meetupPoint} • ${timeLabel}`;
+    const now = new Date().toISOString();
+    thread.messages.push({
+      id: makeId("msg"),
+      threadId,
+      senderId: state.currentUserId,
+      text: `Saya pilih ketemuan di ${meetupPoint} jam ${timeLabel} ya!`,
+      createdAt: now,
+    });
+    thread.lastMessageAt = now;
+
+    const loan = thread.loanId
+      ? state.loans.find((l) => l.id === thread.loanId)
+      : undefined;
+    if (loan) {
+      loan.meetupPoint = combinedMeetup;
+      loan.updatedAt = now;
+    }
+
+    this.write(state);
+    return loan ?? null;
+  }
+
   simulatePeerReply(threadId: string, lastUserText: string): ChatMessage | null {
     const state = this.read();
     if (!state.currentUserId) return null;
@@ -537,7 +594,47 @@ export class LocalStorageRepository implements PinjamPeerRepository {
     );
     if (!peerId) return null;
 
+    const now = new Date().toISOString();
     const lower = lastUserText.toLowerCase();
+    const linkedLoan = thread.loanId
+      ? state.loans.find((l) => l.id === thread.loanId)
+      : undefined;
+    const item = state.items.find((i) => i.id === thread.itemId);
+
+    const matchedCampusPoint = CAMPUS_MEETUP_POINTS.find(
+      (pt) =>
+        lower.includes(pt.id) || lower.includes(pt.label.toLowerCase()),
+    );
+
+    if (
+      linkedLoan &&
+      linkedLoan.status === "pending" &&
+      linkedLoan.borrowerId === state.currentUserId &&
+      (linkedLoan.meetupPoint || matchedCampusPoint)
+    ) {
+      const resolvedMeetup =
+        linkedLoan.meetupPoint ||
+        `${matchedCampusPoint!.label} • 13.00 WIB`;
+      linkedLoan.status = "approved";
+      linkedLoan.meetupPoint = resolvedMeetup;
+      linkedLoan.updatedAt = now;
+      if (item) {
+        item.isAvailable = false;
+      }
+
+      const approvalReply: ChatMessage = {
+        id: makeId("msg"),
+        threadId,
+        senderId: peerId,
+        text: `Oke deal! Peminjaman ${item?.title ?? "barang"} sudah saya setujui. Sampai ketemu di ${resolvedMeetup} ya.`,
+        createdAt: now,
+      };
+      thread.messages.push(approvalReply);
+      thread.lastMessageAt = now;
+      this.write(state);
+      return approvalReply;
+    }
+
     let replyText =
       "Siap, pesan sudah masuk! Kabari saja jam berapa kita bisa ketemuan di kampus ya.";
     if (lower.includes("perpustakaan") || lower.includes("kantin")) {
@@ -548,7 +645,6 @@ export class LocalStorageRepository implements PinjamPeerRepository {
         "Masih tersedia kok! Silakan langsung ajukan request pinjam dari halaman detail barang ya.";
     }
 
-    const now = new Date().toISOString();
     const reply: ChatMessage = {
       id: makeId("msg"),
       threadId,

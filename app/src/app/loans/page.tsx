@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, Flag, MapPin, MessageCircle, Star } from "lucide-react";
@@ -63,18 +63,35 @@ export default function LoansPage() {
 
   const visibleLoans = grouped[tab];
 
+  const pendingReturnIds = useMemo(
+    () =>
+      grouped.active
+        .filter((l) => l.status === "return_pending")
+        .map((l) => l.id),
+    [grouped.active],
+  );
+
+  useEffect(() => {
+    if (pendingReturnIds.length === 0) return;
+    const timer = setTimeout(() => {
+      pendingReturnIds.forEach((id) => {
+        updateLoanStatus(id, "completed");
+      });
+      setTab("completed");
+      setFeedbackBanner(
+        "Pemilik telah mengonfirmasi pengembalian barang! Silakan beri rating & ulasan.",
+      );
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [pendingReturnIds, updateLoanStatus]);
+
   const handleConfirmReturnByBorrower = () => {
     if (!returnTarget) return;
     updateLoanStatus(returnTarget.id, "return_pending");
     setReturnTarget(null);
     setFeedbackBanner(
-      "Pengembalian ditandai! Menunggu konfirmasi pemilik (atau gunakan tombol simulasi demo di kartu).",
+      "Pengembalian ditandai! Menunggu konfirmasi penerimaan dari pemilik.",
     );
-  };
-
-  const handleSimulateOwnerAcceptReturn = (loanId: string) => {
-    updateLoanStatus(loanId, "completed");
-    router.push(`/loans/${loanId}/review`);
   };
 
   const handleCancelPending = () => {
@@ -198,7 +215,7 @@ export default function LoansPage() {
               >
                 <div className="flex gap-3">
                   <img
-                    src={item.photos[0] || "/items/buku-hci.svg"}
+                    src={item.photos[0] || "/items/buku-hci.jpg"}
                     alt={item.title}
                     className="h-16 w-16 shrink-0 rounded-xl bg-slate-100 object-cover"
                   />
@@ -271,18 +288,11 @@ export default function LoansPage() {
                     )}
 
                     {loan.status === "return_pending" && (
-                      <div className="space-y-2 rounded-xl border border-indigo-200 bg-indigo-50/70 p-3">
+                      <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3">
                         <p className="text-xs font-medium text-indigo-900">
                           Barang sudah ditandai kembali. Menunggu {owner.name}{" "}
-                          mengonfirmasi penerimaan barang.
+                          mengonfirmasi penerimaan barang...
                         </p>
-                        <button
-                          type="button"
-                          onClick={() => handleSimulateOwnerAcceptReturn(loan.id)}
-                          className="min-h-[42px] w-full rounded-xl bg-indigo-700 px-3 text-xs font-bold text-white hover:bg-indigo-800"
-                        >
-                          Simulasikan Pemilik Terima (Demo) → Beri Rating
-                        </button>
                       </div>
                     )}
 
@@ -315,28 +325,34 @@ export default function LoansPage() {
                 )}
 
                 {loan.status === "pending" && (
-                  <div className="flex gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => setCancelTarget(loan)}
-                      className="min-h-[42px] flex-1 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-bold text-rose-800 hover:bg-rose-100"
-                    >
-                      Batalkan Request
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const thread = getOrCreateThread(
-                          item.id,
-                          owner.id,
-                          loan.id,
-                        );
-                        router.push(`/chat/${thread.id}`);
-                      }}
-                      className="min-h-[42px] flex-1 rounded-xl border border-slate-300 px-3 text-xs font-semibold text-slate-800 hover:bg-slate-50"
-                    >
-                      Chat Pemilik
-                    </button>
+                  <div className="space-y-2 pt-1">
+                    <p className="text-xs text-slate-600">
+                      Sepakati lokasi &amp; jam pertemuan di chat agar pemilik dapat langsung menyetujui peminjaman.
+                    </p>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setCancelTarget(loan)}
+                        className="min-h-[44px] flex-1 rounded-xl border border-rose-200 bg-rose-50 px-3 text-xs font-bold text-rose-800 hover:bg-rose-100"
+                      >
+                        Batalkan Request
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const thread = getOrCreateThread(
+                            item.id,
+                            owner.id,
+                            loan.id,
+                          );
+                          router.push(`/chat/${thread.id}`);
+                        }}
+                        className="flex min-h-[44px] flex-[1.4] items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-3 text-xs font-bold text-white hover:bg-teal-800"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Chat &amp; Atur Pertemuan</span>
+                      </button>
+                    </div>
                   </div>
                 )}
 

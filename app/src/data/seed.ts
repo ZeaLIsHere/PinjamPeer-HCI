@@ -261,6 +261,22 @@ export function createSeedSnapshot(
           },
         ],
       },
+      {
+        id: "thread-nadia-andi",
+        itemId: "item-jas-lab-andi",
+        loanId: "loan-incoming-1",
+        participantIds: ["user-nadia", "user-andi"],
+        lastMessageAt: `${todayIso}T06:46:00.000Z`,
+        messages: [
+          {
+            id: "msg-nadia-1",
+            threadId: "thread-nadia-andi",
+            senderId: "user-nadia",
+            text: "Halo Kak Andi, saya mengajukan pinjam Kacamata Safety Laboratorium untuk praktikum Fisika Eksperimen siang ini. Bisa ketemuan di mana ya?",
+            createdAt: `${todayIso}T06:46:00.000Z`,
+          },
+        ],
+      },
     ],
     reviews: [
       {

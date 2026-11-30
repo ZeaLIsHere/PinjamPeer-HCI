@@ -57,3 +57,10 @@ export const ISSUE_CATEGORIES = [
   "Terlambat / Belum Kembali",
   "Kendala Lainnya",
 ] as const;
+
+export const CAMPUS_MEETUP_TIMES = [
+  "Sekarang (15 mnt lagi)",
+  "10.00 WIB",
+  "13.00 WIB",
+  "16.00 WIB",
+] as const;

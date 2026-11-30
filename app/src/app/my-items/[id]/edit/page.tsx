@@ -56,7 +56,7 @@ function EditItemInner() {
           onStepChange={setStep}
           onSubmit={(input) => {
             updateItem(item.id, input);
-            router.push("/my-items");
+            router.push("/my-items?saved=updated");
           }}
         />
       </main>

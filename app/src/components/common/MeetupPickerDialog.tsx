@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { CampusMeetupMap } from "@/components/common/CampusMeetupMap";
-import { CAMPUS_MEETUP_POINTS } from "@/lib/constants";
+import { CAMPUS_MEETUP_POINTS, CAMPUS_MEETUP_TIMES } from "@/lib/constants";
 
 interface MeetupPickerDialogProps {
   open: boolean;
@@ -23,6 +23,9 @@ export function MeetupPickerDialog({
   const titleId = useId();
   const [selectedPoint, setSelectedPoint] = useState(
     CAMPUS_MEETUP_POINTS[0].label,
+  );
+  const [selectedTime, setSelectedTime] = useState<string>(
+    CAMPUS_MEETUP_TIMES[1],
   );
 
   useEffect(() => {
@@ -83,6 +86,34 @@ export function MeetupPickerDialog({
             ))}
           </div>
         </fieldset>
+
+        <fieldset>
+          <legend className="mb-1.5 text-xs font-bold text-slate-700">
+            Jam Serah Terima
+          </legend>
+          <div className="grid grid-cols-2 gap-1.5">
+            {CAMPUS_MEETUP_TIMES.map((time) => (
+              <label
+                key={time}
+                className={`flex min-h-[38px] cursor-pointer items-center justify-center rounded-xl border px-2 text-xs font-semibold ${
+                  selectedTime === time
+                    ? "border-slate-900 bg-slate-900 text-white"
+                    : "border-slate-200 bg-white text-slate-700"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="meetupTime"
+                  value={time}
+                  checked={selectedTime === time}
+                  onChange={() => setSelectedTime(time)}
+                  className="sr-only"
+                />
+                <span>{time}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
       </div>
 
       <div className="mt-4 flex items-center justify-end gap-2">
@@ -95,10 +126,10 @@ export function MeetupPickerDialog({
         </button>
         <button
           type="button"
-          onClick={() => onConfirm(selectedPoint)}
+          onClick={() => onConfirm(`${selectedPoint} • ${selectedTime}`)}
           className="min-h-[44px] rounded-xl bg-teal-700 px-4 text-sm font-bold text-white hover:bg-teal-800"
         >
-          Setujui & Tetapkan Lokasi
+          Setujui & Tetapkan Jadwal
         </button>
       </div>
     </dialog>

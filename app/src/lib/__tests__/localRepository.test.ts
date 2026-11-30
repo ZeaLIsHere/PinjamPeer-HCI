@@ -117,4 +117,42 @@ describe("LocalStorageRepository full lending lifecycle", () => {
     expect(reply?.senderId).toBe("user-siti");
     expect(reply?.text).toContain("titik temu");
   });
+
+  it("auto-creates chat template on borrow request and auto-approves after meetup deal in chat", () => {
+    const repo = new LocalStorageRepository();
+    const today = getTodayIsoDate();
+
+    const loan = repo.createBorrowRequest({
+      itemId: "item-kalkulator",
+      startDate: today,
+      durationDays: 2,
+      note: "Untuk ujian besok",
+    });
+    expect(loan.status).toBe("pending");
+
+    const threads = repo.listThreadsForUser("user-andi");
+    const linkedThread = threads.find((t) => t.loanId === loan.id);
+    expect(linkedThread).toBeDefined();
+    expect(linkedThread!.messages.length).toBeGreaterThanOrEqual(2);
+    expect(linkedThread!.messages[0].text).toContain(
+      "Kalkulator Scientific Casio fx-991EX",
+    );
+
+    repo.agreeMeetupInChat(
+      linkedThread!.id,
+      "Lobi Perpustakaan Pusat",
+      "13.00 WIB",
+    );
+    const approvalMsg = repo.simulatePeerReply(
+      linkedThread!.id,
+      "Saya pilih ketemuan di Lobi Perpustakaan Pusat jam 13.00 WIB ya!",
+    );
+
+    expect(approvalMsg?.text).toContain("sudah saya setujui");
+    const approvedLoan = repo.getLoanById(loan.id);
+    expect(approvedLoan?.status).toBe("approved");
+    expect(approvedLoan?.meetupPoint).toBe(
+      "Lobi Perpustakaan Pusat • 13.00 WIB",
+    );
+  });
 });

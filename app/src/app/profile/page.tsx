@@ -1,18 +1,14 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Award,
   HelpCircle,
   LogOut,
-  RotateCcw,
   Sparkles,
   Star,
-  Users,
 } from "lucide-react";
-import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { TrustBadge } from "@/components/common/TrustBadge";
 import { BottomNav } from "@/components/layout/BottomNav";
 import { MobileHeader } from "@/components/layout/MobileHeader";
@@ -22,16 +18,12 @@ export default function ProfilePage() {
   const router = useRouter();
   const {
     currentUser,
-    snapshot,
     listReviewsForUser,
     getUserById,
-    switchDemoUser,
-    resetDemoData,
     logout,
     isHydrated,
   } = useAppState();
 
-  const [resetOpen, setResetOpen] = useState(false);
   const reviews = currentUser ? listReviewsForUser(currentUser.id) : [];
 
   return (
@@ -47,7 +39,7 @@ export default function ProfilePage() {
               Belum Masuk Akun Kampus
             </p>
             <p className="mt-1 text-xs text-slate-600">
-              Masuk dengan email .ac.id atau gunakan akun demo untuk mencoba PinjamPeer.
+              Masuk menggunakan email kampus (.ac.id) untuk mengelola profil dan peminjamanmu.
             </p>
             <Link
               href="/auth"
@@ -176,42 +168,8 @@ export default function ProfilePage() {
                 className="mt-3 inline-flex min-h-[40px] items-center gap-1.5 text-xs font-semibold text-teal-700 hover:underline"
               >
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Lihat Pengenalan Aplikasi (Onboarding)</span>
+                <span>Lihat Panduan Singkat Aplikasi</span>
               </Link>
-            </section>
-
-            <section className="rounded-2xl border border-teal-200 bg-teal-50/50 p-4">
-              <h3 className="flex items-center gap-1.5 text-sm font-bold text-teal-900">
-                <Users className="h-4 w-4 text-teal-700" aria-hidden="true" />
-                <span>Mode Demo & Usability Testing</span>
-              </h3>
-              <p className="mt-1 text-xs text-teal-800">
-                Ganti akun untuk menguji alur peminjam (Andi) dan pemilik barang (Siti) secara langsung.
-              </p>
-              <div className="mt-3 grid grid-cols-2 gap-2">
-                {snapshot.users.slice(0, 2).map((u) => (
-                  <button
-                    key={u.id}
-                    type="button"
-                    onClick={() => switchDemoUser(u.id)}
-                    className={`min-h-[42px] rounded-xl px-3 text-xs font-bold ${
-                      currentUser.id === u.id
-                        ? "bg-teal-700 text-white"
-                        : "border border-teal-300 bg-white text-teal-900"
-                    }`}
-                  >
-                    {u.name.split(" ")[0]} ({u.id === "user-andi" ? "Peminjam" : "Pemilik"})
-                  </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={() => setResetOpen(true)}
-                className="mt-2.5 flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Reset Data Demo Awal</span>
-              </button>
             </section>
 
             <button
@@ -228,19 +186,6 @@ export default function ProfilePage() {
           </>
         )}
       </main>
-
-      <ConfirmDialog
-        open={resetOpen}
-        title="Reset Data Demo?"
-        description="Seluruh transaksi, barang baru, dan chat uji coba akan dikembalikan ke kondisi skenario awal."
-        confirmLabel="Ya, Reset Data"
-        confirmVariant="danger"
-        onConfirm={() => {
-          resetDemoData();
-          setResetOpen(false);
-        }}
-        onCancel={() => setResetOpen(false)}
-      />
 
       <BottomNav />
     </div>

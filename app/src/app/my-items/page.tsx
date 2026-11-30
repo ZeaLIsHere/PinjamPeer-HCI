@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
-import { Pencil, Plus, Star, Trash2 } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { MessageCircle, Pencil, Plus, Star, Trash2 } from "lucide-react";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { MeetupPickerDialog } from "@/components/common/MeetupPickerDialog";
 import { StatusBadge } from "@/components/common/StatusBadge";
@@ -19,7 +20,11 @@ function formatIssue(report: BorrowLoan["issueReport"]): string | null {
   return `${report.category}: ${report.description}`;
 }
 
-export default function MyItemsPage() {
+function MyItemsInner() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const savedParam = searchParams.get("saved");
+
   const {
     currentUser,
     listItems,
@@ -29,6 +34,8 @@ export default function MyItemsPage() {
     toggleItemAvailability,
     deleteItem,
     updateLoanStatus,
+    getOrCreateThread,
+    sendMessage,
     isHydrated,
   } = useAppState();
 
@@ -36,6 +43,7 @@ export default function MyItemsPage() {
   const [deleteTarget, setDeleteTarget] = useState<ItemListing | null>(null);
   const [approveTarget, setApproveTarget] = useState<BorrowLoan | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [dismissSavedBanner, setDismissSavedBanner] = useState(false);
 
   const myItems = useMemo(() => {
     if (!currentUser) return [];
@@ -50,6 +58,14 @@ export default function MyItemsPage() {
   const approveTargetBorrower = approveTarget
     ? getUserById(approveTarget.borrowerId)
     : undefined;
+
+  const savedBannerText = !dismissSavedBanner
+    ? savedParam === "created"
+      ? "Barang berhasil dipublikasikan dan sudah terlihat oleh mahasiswa lain."
+      : savedParam === "updated"
+        ? "Perubahan detail barang berhasil disimpan."
+        : null
+    : null;
 
   const handleConfirmDelete = () => {
     if (!deleteTarget) return;
@@ -68,6 +84,16 @@ export default function MyItemsPage() {
   const handleConfirmApprove = (meetupPoint: string) => {
     if (!approveTarget) return;
     updateLoanStatus(approveTarget.id, "approved", { meetupPoint });
+    const item = getItemById(approveTarget.itemId);
+    const thread = getOrCreateThread(
+      approveTarget.itemId,
+      approveTarget.borrowerId,
+      approveTarget.id,
+    );
+    sendMessage(
+      thread.id,
+      `Permintaan pinjam ${item?.title ?? "barang"} sudah saya setujui! Kita ketemuan di ${meetupPoint} ya.`,
+    );
     setApproveTarget(null);
   };
 
@@ -121,6 +147,23 @@ export default function MyItemsPage() {
       </div>
 
       <main className="flex-1 space-y-3 p-4">
+        {savedBannerText && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-900"
+          >
+            <span>{savedBannerText}</span>
+            <button
+              type="button"
+              onClick={() => setDismissSavedBanner(true)}
+              className="shrink-0 font-bold text-emerald-800 underline"
+            >
+              Tutup
+            </button>
+          </div>
+        )}
+
         {actionError && (
           <div
             role="alert"
@@ -166,7 +209,7 @@ export default function MyItemsPage() {
                 >
                   <div className="flex items-center gap-3">
                     <img
-                      src={item.photos[0] || "/items/buku-hci.svg"}
+                      src={item.photos[0] || "/items/buku-hci.jpg"}
                       alt={item.title}
                       className="h-16 w-16 shrink-0 rounded-xl bg-slate-100 object-cover"
                     />
@@ -178,8 +221,8 @@ export default function MyItemsPage() {
                         {item.title}
                       </Link>
                       <p className="text-xs text-slate-600">
-                        {CATEGORY_LABELS[item.category]} • Maks.{" "}
-                        {item.maxDurationDays} hari
+                        {CATEGORY_LABELS[item.category]} • Kondisi:{" "}
+                        {item.condition} • Maks. {item.maxDurationDays} hari
                       </p>
                       <p className="mt-0.5 text-[11px] text-slate-500">
                         {item.campusArea} • {item.faculty}
@@ -344,6 +387,28 @@ export default function MyItemsPage() {
                     Beri Rating ke Peminjam
                   </Link>
                 )}
+
+                {loan.status === "completed" && loan.ownerReviewed && (
+                  <p className="text-xs font-semibold text-emerald-700">
+                    ✓ Ulasan untuk peminjam sudah dikirim.
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const thread = getOrCreateThread(
+                      item.id,
+                      borrower.id,
+                      loan.id,
+                    );
+                    router.push(`/chat/${thread.id}`);
+                  }}
+                  className="flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Chat Peminjam</span>
+                </button>
               </article>
             );
           })
@@ -370,5 +435,17 @@ export default function MyItemsPage() {
 
       <BottomNav />
     </div>
+  );
+}
+
+export default function MyItemsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="p-4 text-sm text-slate-600">Memuat barang saya...</div>
+      }
+    >
+      <MyItemsInner />
+    </Suspense>
   );
 }

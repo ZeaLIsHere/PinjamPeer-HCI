@@ -17,7 +17,7 @@ import {
 
 export interface PinjamPeerRepository {
   getSnapshot(): AppDataSnapshot;
-  resetDemoData(): AppDataSnapshot;
+  resetLocalState(): AppDataSnapshot;
   completeOnboarding(): AppDataSnapshot;
 
   // Auth & Users
@@ -29,7 +29,7 @@ export interface PinjamPeerRepository {
     major: string;
     cohortYear: string;
   }): UserProfile;
-  switchDemoUser(userId: string): UserProfile;
+  switchAccount(userId: string): UserProfile;
   logout(): void;
   getUserById(userId: string): UserProfile | undefined;
 
@@ -57,6 +57,11 @@ export interface PinjamPeerRepository {
   getOrCreateThread(itemId: string, peerUserId: string, loanId?: string): ChatThread;
   getThreadById(threadId: string): ChatThread | undefined;
   sendMessage(threadId: string, text: string): ChatMessage;
+  agreeMeetupInChat(
+    threadId: string,
+    meetupPoint: string,
+    timeLabel: string,
+  ): BorrowLoan | null;
   simulatePeerReply(threadId: string, lastUserText: string): ChatMessage | null;
 
   // Reviews

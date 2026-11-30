@@ -27,7 +27,7 @@ export default function AddItemPage() {
               return;
             }
             createItem(input);
-            router.push("/my-items");
+            router.push("/my-items?saved=created");
           }}
         />
       </main>

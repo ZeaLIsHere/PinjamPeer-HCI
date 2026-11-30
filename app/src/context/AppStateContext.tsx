@@ -8,7 +8,7 @@ import React, {
   useSyncExternalStore,
 } from "react";
 import { createSeedSnapshot } from "@/data/seed";
-import { isDueTomorrowOrSoon } from "@/lib/validation";
+import { filterItems, isDueTomorrowOrSoon } from "@/lib/validation";
 import { getRepository } from "@/repositories";
 import {
   AppDataSnapshot,
@@ -51,9 +51,9 @@ interface AppStateContextValue {
     major: string;
     cohortYear: string;
   }) => UserProfile;
-  switchDemoUser: (userId: string) => UserProfile;
+  switchAccount: (userId: string) => UserProfile;
   logout: () => void;
-  resetDemoData: () => void;
+  resetLocalState: () => void;
   createItem: (input: CreateItemInput) => ItemListing;
   updateItem: (itemId: string, input: UpdateItemInput) => ItemListing;
   deleteItem: (itemId: string) => void;
@@ -70,6 +70,11 @@ interface AppStateContextValue {
     loanId?: string,
   ) => ChatThread;
   sendMessage: (threadId: string, text: string) => ChatMessage;
+  agreeMeetupInChat: (
+    threadId: string,
+    meetupPoint: string,
+    timeLabel: string,
+  ) => BorrowLoan | null;
   simulatePeerReply: (threadId: string, lastUserText: string) => ChatMessage | null;
   submitReview: (input: SubmitReviewInput) => PeerReview;
 }
@@ -162,17 +167,32 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
       urgentReturnCount,
       incomingRequestCount,
       getUserById: (id) => snapshot.users.find((u) => u.id === id),
-      listItems: (filter) => repo.listItems(filter),
+      listItems: (filter) => filterItems(snapshot.items, filter),
       getItemById: (id) => snapshot.items.find((i) => i.id === id),
       listLoansForCurrentUser: () =>
-        currentUser ? repo.listLoansForBorrower(currentUser.id) : [],
+        currentUser
+          ? snapshot.loans
+              .filter((l) => l.borrowerId === currentUser.id)
+              .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+          : [],
       listIncomingForCurrentUser: () =>
-        currentUser ? repo.listIncomingRequestsForOwner(currentUser.id) : [],
+        currentUser
+          ? snapshot.loans
+              .filter((l) => l.ownerId === currentUser.id)
+              .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+          : [],
       getLoanById: (id) => snapshot.loans.find((l) => l.id === id),
       listThreadsForCurrentUser: () =>
-        currentUser ? repo.listThreadsForUser(currentUser.id) : [],
+        currentUser
+          ? snapshot.threads
+              .filter((t) => t.participantIds.includes(currentUser.id))
+              .sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt))
+          : [],
       getThreadById: (id) => snapshot.threads.find((t) => t.id === id),
-      listReviewsForUser: (userId) => repo.listReviewsForUser(userId),
+      listReviewsForUser: (userId) =>
+        snapshot.reviews
+          .filter((r) => r.targetUserId === userId)
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
       completeOnboarding: () => {
         repo.completeOnboarding();
         sync();
@@ -187,8 +207,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         sync();
         return user;
       },
-      switchDemoUser: (userId) => {
-        const user = repo.switchDemoUser(userId);
+      switchAccount: (userId) => {
+        const user = repo.switchAccount(userId);
         sync();
         return user;
       },
@@ -196,8 +216,8 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         repo.logout();
         sync();
       },
-      resetDemoData: () => {
-        repo.resetDemoData();
+      resetLocalState: () => {
+        repo.resetLocalState();
         sync();
       },
       createItem: (input) => {
@@ -238,6 +258,11 @@ export function AppStateProvider({ children }: { children: React.ReactNode }) {
         const msg = repo.sendMessage(threadId, text);
         sync();
         return msg;
+      },
+      agreeMeetupInChat: (threadId, meetupPoint, timeLabel) => {
+        const loan = repo.agreeMeetupInChat(threadId, meetupPoint, timeLabel);
+        sync();
+        return loan;
       },
       simulatePeerReply: (threadId, lastUserText) => {
         const reply = repo.simulatePeerReply(threadId, lastUserText);

@@ -13,7 +13,7 @@ export default function AuthPage() {
   const {
     loginWithCampusEmail,
     registerWithCampusEmail,
-    switchDemoUser,
+    switchAccount,
     snapshot,
   } = useAppState();
 
@@ -252,10 +252,10 @@ export default function AuthPage() {
 
         <section className="border-t border-slate-200 pt-5">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-            Akun Demo Usability Testing
+            Akun Kampus Tersimpan
           </h3>
           <p className="mt-1 text-xs text-slate-600">
-            Pilih akun mahasiswa siap pakai untuk langsung menguji alur peminjam atau pemilik barang.
+            Masuk cepat dengan akun mahasiswa yang sudah terhubung di perangkat ini.
           </p>
           <div className="mt-3 grid grid-cols-1 gap-2">
             {snapshot.users.slice(0, 2).map((u) => (
@@ -263,7 +263,7 @@ export default function AuthPage() {
                 key={u.id}
                 type="button"
                 onClick={() => {
-                  switchDemoUser(u.id);
+                  switchAccount(u.id);
                   router.push("/");
                 }}
                 className="flex min-h-[48px] items-center justify-between rounded-xl border border-slate-200 px-3.5 py-2 text-left hover:bg-slate-50"

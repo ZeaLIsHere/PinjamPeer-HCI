@@ -1,4 +1,4 @@
-import { ItemCategory } from "@/types/domain";
+import { ItemCategory, ItemFilter, ItemListing } from "@/types/domain";
 
 export const CATEGORY_LABELS: Record<ItemCategory, string> = {
   buku: "Buku & Referensi",
@@ -92,4 +92,37 @@ export function isDueTomorrowOrSoon(
 ): boolean {
   const tomorrow = addDaysIsoDate(todayIso, 1);
   return dueDateIso <= tomorrow;
+}
+
+export function filterItems(
+  items: ItemListing[],
+  filter?: ItemFilter,
+): ItemListing[] {
+  const query = filter?.query?.trim().toLowerCase() ?? "";
+
+  return items
+    .filter((item) => {
+      if (filter?.category && filter.category !== "all") {
+        if (item.category !== filter.category) return false;
+      }
+      if (
+        typeof filter?.maxDistanceMeters === "number" &&
+        item.distanceMeters > filter.maxDistanceMeters
+      ) {
+        return false;
+      }
+      if (filter?.faculty && filter.faculty !== "all") {
+        if (item.faculty !== filter.faculty) return false;
+      }
+      if (filter?.onlyAvailable && !item.isAvailable) {
+        return false;
+      }
+      if (query) {
+        const haystack =
+          `${item.title} ${item.description} ${item.campusArea} ${item.faculty}`.toLowerCase();
+        if (!haystack.includes(query)) return false;
+      }
+      return true;
+    })
+    .sort((a, b) => a.distanceMeters - b.distanceMeters);
 }
