@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" fill="none">
+  <rect width="320" height="240" fill="#EEF2FF"/>
+  <rect x="96" y="42" width="128" height="156" rx="10" fill="#3730A3"/>
+  <rect x="108" y="42" width="116" height="148" rx="8" fill="#4F46E5"/>
+  <rect x="108" y="176" width="116" height="14" rx="4" fill="#E0E7FF"/>
+  <rect x="122" y="66" width="88" height="48" rx="6" fill="#FFFFFF"/>
+  <text x="166" y="88" text-anchor="middle" fill="#3730A3" font-family="sans-serif" font-size="12" font-weight="bold">RESEARCH</text>
+  <text x="166" y="104" text-anchor="middle" fill="#3730A3" font-family="sans-serif" font-size="12" font-weight="bold">METHODS</text>
+</svg>
